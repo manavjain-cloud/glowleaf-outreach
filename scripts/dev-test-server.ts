@@ -15,6 +15,7 @@ async function main() {
     ADMIN_PASSWORD_HASH: await hashPassword(E2E_PASSWORD),
     CRON_SECRET: E2E_CRON_SECRET,
     DATABASE_URL: `pglite:${dir}`,
+    REQUIRE_LOGIN: "true", // e2e keeps exercising the optional login
     DEMO_MODE: "true",
     LIVE_EMAIL_ENABLED: "false",
     GEMINI_API_KEY: "",

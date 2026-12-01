@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { requireSession } from "@/server/auth/session";
+import { loginRequired } from "@/server/auth/mode";
 import { getDeps } from "@/server/deps";
 import { getOperational } from "@/server/readiness";
 import { processDueJobs } from "@/server/workflow/processor";
@@ -26,7 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   return (
     <>
-      <TopNav email={session.email} status={status} demo={demo} pendingEscalations={pendingEscalations} />
+      <TopNav email={session.email} status={status} demo={demo} pendingEscalations={pendingEscalations} loginEnabled={loginRequired()} />
       <main className="mx-auto w-full max-w-[1400px] px-4 pb-24 pt-24 sm:px-6">
         {status.tone === "down" && (
           <div className="mb-6 rounded-2xl border border-danger/40 bg-danger/10 p-4 text-sm text-danger" role="alert">

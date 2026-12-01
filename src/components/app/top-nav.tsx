@@ -29,7 +29,7 @@ export interface SystemStatus {
   detail: string;
 }
 
-export function TopNav({ email, status, demo, pendingEscalations }: { email: string; status: SystemStatus; demo: boolean; pendingEscalations: number }) {
+export function TopNav({ email, status, demo, pendingEscalations, loginEnabled }: { email: string; status: SystemStatus; demo: boolean; pendingEscalations: number; loginEnabled: boolean }) {
   const path = usePathname();
   // The menu is open for the path it was opened on, so navigating closes it without an effect.
   const [openOn, setOpenOn] = useState<string | null>(null);
@@ -74,12 +74,12 @@ export function TopNav({ email, status, demo, pendingEscalations }: { email: str
             <span className="text-[10px] font-bold uppercase tracking-[0.2em]">{status.label}</span>
             <span className={cn("text-[10px] font-bold uppercase tracking-[0.2em]", demo ? "text-info" : "text-danger")}>· {demo ? "Demo" : "Live"}</span>
           </span>
-          <form action={logoutAction} className="hidden lg:block">
+          {loginEnabled && <form action={logoutAction} className="hidden lg:block">
             <button className="flex items-center gap-2 rounded-full px-3 py-2 text-xs text-muted hover:bg-white/5 hover:text-fg" title={`Signed in as ${email}`}>
               <span className="hidden max-w-40 truncate 2xl:inline">{email}</span>
               <LogOut className="h-3.5 w-3.5" />
             </button>
-          </form>
+          </form>}
           <button className="rounded-full p-2 text-fg hover:bg-white/5 lg:hidden" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Menu">
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -98,11 +98,11 @@ export function TopNav({ email, status, demo, pendingEscalations }: { email: str
               </Link>
             ))}
           </nav>
-          <form action={logoutAction} className="mt-4">
+          {loginEnabled && <form action={logoutAction} className="mt-4">
             <button className="flex w-full items-center justify-between rounded-xl border border-line px-3 py-3 text-sm text-muted">
               <span className="truncate">{email}</span> <span className="flex items-center gap-1.5">Sign out <LogOut className="h-4 w-4" /></span>
             </button>
-          </form>
+          </form>}
         </div>
       )}
     </header>

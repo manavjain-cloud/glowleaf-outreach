@@ -47,7 +47,11 @@ export async function getReadiness(deps: Deps): Promise<{ checks: ReadinessCheck
     checks.push({ id: "db", label: "Database", ok: false, scope: "core", detail: `Unavailable: ${(e as Error).message}` });
     throw e;
   }
-  checks.push({ id: "auth", label: "Manager sign-in", ok: !!(env.authSecret && env.authSecret.length >= 32 && env.adminEmail && env.adminPasswordHash), scope: "core", detail: env.adminEmail ? `Manager account ${env.adminEmail}` : "ADMIN_EMAIL / ADMIN_PASSWORD_HASH / AUTH_SECRET missing" });
+  if (process.env.REQUIRE_LOGIN === "true") {
+    checks.push({ id: "auth", label: "Manager sign-in", ok: !!(env.authSecret && env.authSecret.length >= 32 && env.adminEmail && env.adminPasswordHash), scope: "core", detail: env.adminEmail ? `Manager account ${env.adminEmail}` : "ADMIN_EMAIL / ADMIN_PASSWORD_HASH / AUTH_SECRET missing" });
+  } else {
+    checks.push({ id: "auth", label: "Manager sign-in", ok: true, scope: "core", detail: "Login disabled (owner's choice): anyone with the link has full access. Set REQUIRE_LOGIN=true to turn it back on." });
+  }
   checks.push({ id: "timing", label: "Reply & reminder timing", ok: timingConfigured(settings), scope: "core", detail: timingConfigured(settings) ? `Reminder after ${settings.timing.initialWaitMinutes} min, close after a further ${settings.timing.postReminderWaitMinutes} min` : "Not configured — required before any launch" });
   checks.push({ id: "scheduler", label: "Scheduler trigger (CRON_SECRET)", ok: !!env.cronSecret, scope: "core", detail: env.cronSecret ? "/api/jobs/tick is protected; GitHub Actions / Vercel cron can call it" : "Set CRON_SECRET so the external 5-minute trigger can run due actions" });
   checks.push({ id: "currency", label: "Fee currency", ok: !!settings.feeCurrency, scope: "live", detail: settings.feeCurrency ?? "Not set — the workbook has no currency column" });

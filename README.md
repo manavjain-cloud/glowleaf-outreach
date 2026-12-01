@@ -35,7 +35,7 @@ Rules, ambiguities and assumptions are in [DECISIONS.md](DECISIONS.md). The othe
 | Email | **Resend**: sending with idempotency keys, inbound through `email.received`, svix-verified webhooks |
 | Excel | ExcelJS (formulas are never executed) |
 | Scheduling | Durable Postgres job queue. It is woken by request `after()`, a GitHub Actions 5-minute tick, a Vercel daily cron, a dashboard heartbeat, or a manual button. |
-| Auth | One manager account from env (scrypt hash), with a `jose` JWT in an httpOnly cookie. There is no registration. |
+| Auth | **Login is off by default** (owner's choice): anyone with the link has full access. Set `REQUIRE_LOGIN=true` to enable the single manager login (env scrypt hash + `jose` JWT cookie, no registration). Turn it on before enabling live email. |
 | Tests | Vitest (unit + integration on real SQL) and Playwright (end-to-end) |
 
 Every dependency is MIT, ISC, Apache-2.0 or OFL. No paid API or service is used.
@@ -84,7 +84,7 @@ npm run setup:local
 npm run dev
 ```
 
-Open http://localhost:3000 and sign in. Then:
+Open http://localhost:3000. The login is off by default (set `REQUIRE_LOGIN=true` to require it). Then:
 
 1. Go to **Settings** and set the two waits. They are required, and nothing is assumed: for example, 50 and 50 minutes keeps a silent creator inside the 2-hour summary target.
 2. Go to **Upload campaign** and drop `fixtures/Glowleaf_Input_Template.xlsx` (an unmodified copy of the supplied template).
@@ -109,7 +109,8 @@ See [.env.example](.env.example). Every value there is a placeholder, so never c
 | Variable | Needed for | Where it is used |
 |---|---|---|
 | `DATABASE_URL` | Neon (production) | `src/server/db/adapter.ts`. Leave it empty to use embedded PGlite (local only; refused on Vercel). |
-| `AUTH_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` | Sign-in | `src/server/auth/*`. Generate the hash with `npm run hash-password`. |
+| `REQUIRE_LOGIN` | Optional login | `true` turns the manager login on; anything else leaves the app open |
+| `AUTH_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH` | Sign-in (when enabled) | `src/server/auth/*`. `ADMIN_EMAIL` also labels actions when login is off. Generate the hash with `npm run hash-password` (input is hidden). |
 | `CRON_SECRET` | 5-minute scheduler | `/api/jobs/tick` (Bearer) |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | AI | `src/server/ai/gemini.ts`. **Settings → Test Gemini** lists the models your key can use. |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_INBOUND_DOMAIN`, `RESEND_WEBHOOK_SECRET` | Live email | `src/server/email/*` |
@@ -158,7 +159,8 @@ Nothing has been deployed or pushed by this build.
 
 ## Troubleshooting
 
-- **"Sign-in is not configured"**: run `npm run setup:local`, or set `AUTH_SECRET` (≥32 chars), `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH`.
+- **`npm.ps1 cannot be loaded because running scripts is disabled`** (Windows PowerShell): run `npm.cmd …` instead of `npm …`, or `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- **"Sign-in is not configured"** (only when `REQUIRE_LOGIN=true`): run `npm run setup:local`, or set `AUTH_SECRET` (≥32 chars), `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH`.
 - **Launch button disabled**: the reasons are listed under it. The usual one is that timing is not configured.
 - **Reminders late in production**: the 5-minute GitHub Actions tick is not running. Check the repository secrets. GitHub can delay schedules and disables them after 60 days without activity. The status pill turns amber when actions are overdue, and **Process due actions** runs them immediately.
 - **Replies not arriving**: check the MX record on the receiving subdomain, the webhook URL and secret, and **Escalations → Unrouted replies**. Replies from a sender other than the invited creator are quarantined there.

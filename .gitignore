@@ -47,3 +47,6 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 *.tmp.*
+
+# local output of npm run hash-password -- --out .admin-hash
+/.admin-hash

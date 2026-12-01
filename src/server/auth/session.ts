@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { authSecretOrNull, SESSION_COOKIE, SESSION_TTL_SECONDS, signSession, verifySession } from "./token";
 import { verifyPassword } from "./password";
+import { loginRequired, openAccessIdentity } from "./mode";
 import { getDeps } from "../deps";
 import { audit } from "../audit/log";
 
@@ -11,6 +12,7 @@ export interface Session {
 }
 
 export async function getSession(): Promise<Session | null> {
+  if (!loginRequired()) return { email: openAccessIdentity() };
   const jar = await cookies();
   return verifySession(jar.get(SESSION_COOKIE)?.value, authSecretOrNull());
 }

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/server/auth/session";
+import { loginRequired } from "@/server/auth/mode";
 import { Prism } from "@/components/app/prism-hero";
 import { Wordmark } from "@/components/app/logo";
 import { LoginForm } from "./login-form";
@@ -8,7 +9,7 @@ export const metadata = { title: "Sign in" };
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
-  if (await getSession()) redirect("/");
+  if (!loginRequired() || (await getSession())) redirect("/");
   return (
     <div className="relative min-h-dvh overflow-hidden">
       {/* massive background typography */}

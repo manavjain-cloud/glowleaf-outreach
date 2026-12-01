@@ -128,7 +128,11 @@ are never inputs to the engine. They cannot change any limit.
 
   **Limitation:** sub-5-minute timer precision is not guaranteed on free tiers. Overdue jobs are shown in the UI.
   Moving the wake-up to Vercel Workflow `sleep()` later only replaces trigger 2.
-- **D-T7 Auth.** A single manager account from env (`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, scrypt via
+- **D-T7 Auth — login OFF by default (owner decision, 2026-12-01).** The owner asked for the login to be removed. With
+  `REQUIRE_LOGIN` unset, every page and action is open to anyone with the link, and actions are attributed to `ADMIN_EMAIL`.
+  The webhook (svix signature) and job tick (Bearer `CRON_SECRET`) stay protected. Live email still requires every live
+  gate (D-T10), but with no login *anyone* could launch a live campaign once those gates are open, so set
+  `REQUIRE_LOGIN=true` before enabling live sending. When the login is enabled: a single manager account from env (`ADMIN_EMAIL`, `ADMIN_PASSWORD_HASH`, scrypt via
   `node:crypto`). Sessions are a signed JWT (HS256, `jose`) in an httpOnly, SameSite=Lax, Secure (prod)
   cookie that lasts 8 hours. Login is throttled (5 failures per 15 minutes per IP and email). There is no registration.
   Every page and API route except `/login`, `/api/webhooks/resend` (signature-verified) and
