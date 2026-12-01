@@ -1,0 +1,167 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------------------------------------
+   Glowleaf — Cinematic Botanical Dark design system.
+   PROPOSED palette (no official brand assets were supplied; see DECISIONS.md / README).
+   --------------------------------------------------------------------------------------------- */
+:root {
+  --bg: #050806;
+  --surface: #101712;
+  --elevated: #17221a;
+  --fg: #f5f8f2;
+  --muted: #a1ada1;
+  --accent: #8dbb78;
+  --leaf: #3f7952;
+  --lime: #c9e6a7;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --amber: #d6a85c;
+  --danger: #e2806f;
+  --info: #9cc3c9;
+  --grad-primary: linear-gradient(to right, #558b56, #b6d58c);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-elevated: var(--elevated);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-leaf: var(--leaf);
+  --color-lime: var(--lime);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-amber: var(--amber);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --animate-pulse-dot: pulse-dot 2.4s ease-in-out infinite;
+  --animate-prism: prism-rotate 28s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+html {
+  background: var(--bg);
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(141, 187, 120, 0.35);
+}
+
+@layer components {
+  .gl-display {
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: -0.02em;
+    line-height: 0.92;
+  }
+  .gl-heading {
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+  }
+  .gl-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .gl-glass {
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .gl-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+  }
+  .gl-glow {
+    box-shadow: 0 0 0 1px rgba(141, 187, 120, 0.12), 0 18px 60px -30px rgba(63, 121, 82, 0.55);
+  }
+  .gl-num {
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+  }
+  .gl-link {
+    color: var(--lime);
+    text-underline-offset: 3px;
+  }
+  .gl-link:hover {
+    text-decoration: underline;
+  }
+}
+
+/* ---------------- 3D prism (CSS only — no 3D library) ---------------- */
+.gl-stage {
+  perspective: 2000px;
+}
+.gl-prism {
+  position: relative;
+  width: 60vh;
+  height: 60vh;
+  transform-style: preserve-3d;
+  animation: var(--animate-prism);
+}
+.gl-prism.compact {
+  width: 30vh;
+  height: 30vh;
+}
+.gl-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  backface-visibility: hidden;
+}
+.gl-face.front { transform: rotateX(0deg) translateZ(30vh); }
+.gl-face.bottom { transform: rotateX(-90deg) translateZ(30vh); }
+.gl-face.back { transform: rotateX(-180deg) translateZ(30vh); }
+.gl-face.top { transform: rotateX(90deg) translateZ(30vh); }
+.gl-prism.compact .gl-face.front { transform: rotateX(0deg) translateZ(15vh); }
+.gl-prism.compact .gl-face.bottom { transform: rotateX(-90deg) translateZ(15vh); }
+.gl-prism.compact .gl-face.back { transform: rotateX(-180deg) translateZ(15vh); }
+.gl-prism.compact .gl-face.top { transform: rotateX(90deg) translateZ(15vh); }
+
+@keyframes prism-rotate {
+  0%, 18% { transform: rotateX(0deg) rotateY(-8deg); }
+  25%, 43% { transform: rotateX(90deg) rotateY(-8deg); }
+  50%, 68% { transform: rotateX(180deg) rotateY(-8deg); }
+  75%, 93% { transform: rotateX(270deg) rotateY(-8deg); }
+  100% { transform: rotateX(360deg) rotateY(-8deg); }
+}
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(141, 187, 120, 0.55); }
+  50% { opacity: 0.75; box-shadow: 0 0 0 6px rgba(141, 187, 120, 0); }
+}
+
+.gl-art img,
+.gl-art svg {
+  filter: grayscale(0.85) saturate(0.8);
+  transition: filter 400ms ease;
+}
+.gl-art:hover img,
+.gl-art:hover svg {
+  filter: grayscale(0) saturate(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .gl-prism { animation: none; transform: rotateX(-12deg) rotateY(-18deg); }
+}
