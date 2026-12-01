@@ -2,20 +2,26 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getDeps } from "@/server/deps";
 import { processDueJobs } from "@/server/workflow/processor";
+import { verifyGithubTickToken } from "@/server/auth/github-oidc";
 
 export const maxDuration = 60;
 
-function authorised(req: Request, secret: string | null): boolean {
-  if (!secret) return false;
-  const got = Buffer.from(req.headers.get("authorization") ?? "");
-  const want = Buffer.from(`Bearer ${secret}`);
-  return got.length === want.length && timingSafeEqual(got, want);
+/** Accepts either `Bearer <CRON_SECRET>` (Vercel cron, manual) or a GitHub Actions OIDC token for this repo. */
+async function authorised(req: Request, secret: string | null): Promise<boolean> {
+  const header = req.headers.get("authorization") ?? "";
+  if (secret) {
+    const got = Buffer.from(header);
+    const want = Buffer.from(`Bearer ${secret}`);
+    if (got.length === want.length && timingSafeEqual(got, want)) return true;
+  }
+  const oidc = req.headers.get("x-github-oidc") ?? "";
+  return oidc.length > 100 ? verifyGithubTickToken(oidc) : false;
 }
 
-/** External scheduler entry point (GitHub Actions every 5 min; Vercel Hobby cron once a day). */
+/** External scheduler entry point (GitHub Actions every 5 min via OIDC; Vercel Hobby cron once a day via CRON_SECRET). */
 async function handle(req: Request) {
   const deps = await getDeps();
-  if (!authorised(req, deps.env.cronSecret)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await authorised(req, deps.env.cronSecret))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const s = await processDueJobs(deps, { maxJobs: 150, budgetMs: 50_000 });
     return NextResponse.json({ processed: s.processed, failed: s.failed, deferred: s.deferred });

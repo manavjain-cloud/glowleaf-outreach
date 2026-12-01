@@ -120,7 +120,8 @@ are never inputs to the engine. They cannot change any limit.
   Instead, the `workflow_jobs` table stores every pending action with `run_at`, claimed with
   `FOR UPDATE SKIP LOCKED` and idempotency keys. **Wake-up triggers**, all free:
   1. Inline processing right after each request, via Next.js `after()`
-  2. **GitHub Actions** schedule hitting `/api/jobs/tick` every 5 minutes. GitHub may delay schedules,
+  2. **GitHub Actions** schedule hitting `/api/jobs/tick` every 5 minutes. It authenticates with GitHub's OIDC token
+     (audience `glowleaf-tick`, this repo's main branch only), so no secret is stored in GitHub. GitHub may delay schedules,
      and it disables them on repos inactive for 60 days.
   3. Vercel Hobby cron, once a day (a safety net only; Hobby cron cannot run more often)
   4. A dashboard heartbeat while a manager has a campaign open
@@ -217,3 +218,10 @@ are never inputs to the engine. They cannot change any limit.
   - The *summary target* runs from upload until every manager summary is delivered.
   - The *deal-closure target* runs from upload until the last invitation closes, and also shows how many closed inside the target.
 - **D-B19 Opt-out phrases are matched deterministically as well as by AI.** A false positive stops outreach. That is the safe direction.
+
+- **D-T21 Production defaults set on the owner's request (2026-12-01).** Fee currency `INR` (Glowleaf is in Mumbai);
+  reminder after 50 minutes and close after a further 50, so a silent creator reaches NO_RESPONSE inside the 2-hour
+  summary target. Both are editable in Settings; running campaigns keep the policy they were launched with.
+- **D-T22 No sending domain yet.** Resend is connected (key, webhook, signing secret) but only `onboarding@resend.dev`
+  is available, which delivers solely to the Resend account owner. Real outreach to the workbook's addresses needs a
+  verified domain; to be settled with the course lead.

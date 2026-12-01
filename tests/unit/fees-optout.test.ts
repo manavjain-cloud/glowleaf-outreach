@@ -61,3 +61,11 @@ describe("classification sanitiser", () => {
     expect(sanitizeClassification(cls({ requested_fee: 12000 }), "My fee is 12,000").value.requested_fee).toBe(12000);
   });
 });
+
+describe("GitHub OIDC tick auth", () => {
+  it("rejects anything that is not a GitHub-signed token", async () => {
+    const { verifyGithubTickToken } = await import("@/server/auth/github-oidc");
+    expect(await verifyGithubTickToken("not-a-jwt")).toBe(false);
+    expect(await verifyGithubTickToken("eyJhbGciOiJIUzI1NiJ9.eyJyZXBvc2l0b3J5IjoieCJ9.c2ln")).toBe(false);
+  });
+});

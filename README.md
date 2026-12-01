@@ -141,7 +141,7 @@ Nothing has been deployed or pushed by this build.
 1. Push this folder to a GitHub repository. `.gitignore` already excludes `.env*` except `.env.example`, `.data/` and test output.
 2. Import the repository in Vercel and set the environment variables for Production.
 3. Run `npm run db:migrate` against Neon, with `DATABASE_URL` set locally.
-4. Add the GitHub repository secrets `APP_URL` and `CRON_SECRET`, which enables `.github/workflows/tick.yml`. `vercel.json` adds a once-a-day Vercel cron as a safety net.
+4. `.github/workflows/tick.yml` calls `/api/jobs/tick` every 5 minutes using GitHub's OIDC token, so no GitHub secret is needed (set `TICK_GITHUB_REPO` if you fork the repo). `vercel.json` adds a once-a-day Vercel cron as a safety net.
 5. Check **Settings → Integration & readiness** until every live check is green, then approve live sending.
 
 **Vercel Hobby is for non-commercial use only.** A commercial Glowleaf deployment needs a paid Vercel plan, which this build does not assume.
