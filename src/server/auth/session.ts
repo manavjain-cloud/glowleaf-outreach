@@ -3,7 +3,8 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { authSecretOrNull, SESSION_COOKIE, SESSION_TTL_SECONDS, signSession, verifySession } from "./token";
 import { verifyPassword } from "./password";
-import { loginRequired, openAccessIdentity } from "./mode";
+import { allowedEmails, authMode, openAccessIdentity } from "./mode";
+import { getGoogleUser, getNeonAuth } from "./neon";
 import { getDeps } from "../deps";
 import { audit } from "../audit/log";
 
@@ -12,7 +13,12 @@ export interface Session {
 }
 
 export async function getSession(): Promise<Session | null> {
-  if (!loginRequired()) return { email: openAccessIdentity() };
+  const mode = authMode();
+  if (mode === "none") return { email: openAccessIdentity() };
+  if (mode === "google") {
+    const user = await getGoogleUser();
+    return user && allowedEmails().includes(user.email) ? { email: user.email } : null;
+  }
   const jar = await cookies();
   return verifySession(jar.get(SESSION_COOKIE)?.value, authSecretOrNull());
 }
@@ -69,6 +75,9 @@ export async function login(emailRaw: string, password: string): Promise<LoginRe
 
 export async function logout(): Promise<void> {
   const s = await getSession();
+  if (authMode() === "google") {
+    await getNeonAuth().signOut().catch((e: unknown) => console.error("[auth] sign-out", e));
+  }
   const jar = await cookies();
   jar.delete(SESSION_COOKIE);
   if (s) {

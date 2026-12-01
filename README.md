@@ -35,7 +35,7 @@ Rules, ambiguities and assumptions are in [DECISIONS.md](DECISIONS.md). The othe
 | Email | **Resend**: sending with idempotency keys, inbound through `email.received`, svix-verified webhooks |
 | Excel | ExcelJS (formulas are never executed) |
 | Scheduling | Durable Postgres job queue. It is woken by request `after()`, a GitHub Actions 5-minute tick, a Vercel daily cron, a dashboard heartbeat, or a manual button. |
-| Auth | **Login is off by default** (owner's choice): anyone with the link has full access. Set `REQUIRE_LOGIN=true` to enable the single manager login (env scrypt hash + `jose` JWT cookie, no registration). Turn it on before enabling live email. |
+| Auth | Production: **Continue with Google** (Neon Managed Better Auth, allowlist `ADMIN_EMAIL` + `ALLOWED_EMAILS`, `AUTH_MODE=google`). Locally: **login off by default** (owner's choice): anyone with the link has full access. Set `REQUIRE_LOGIN=true` to enable the single manager login (env scrypt hash + `jose` JWT cookie, no registration). Turn it on before enabling live email. |
 | Tests | Vitest (unit + integration on real SQL) and Playwright (end-to-end) |
 
 Every dependency is MIT, ISC, Apache-2.0 or OFL. No paid API or service is used.

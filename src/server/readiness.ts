@@ -47,7 +47,10 @@ export async function getReadiness(deps: Deps): Promise<{ checks: ReadinessCheck
     checks.push({ id: "db", label: "Database", ok: false, scope: "core", detail: `Unavailable: ${(e as Error).message}` });
     throw e;
   }
-  if (process.env.REQUIRE_LOGIN === "true") {
+  if (process.env.AUTH_MODE === "google") {
+    const allowed = [env.adminEmail, ...(process.env.ALLOWED_EMAILS ?? "").split(",").map((e) => e.trim())].filter(Boolean);
+    checks.push({ id: "auth", label: "Manager sign-in (Google)", ok: !!(process.env.NEON_AUTH_BASE_URL && (process.env.NEON_AUTH_COOKIE_SECRET ?? "").length >= 32 && allowed.length), scope: "core", detail: `Continue with Google, allowed: ${allowed.join(", ") || "nobody — set ADMIN_EMAIL / ALLOWED_EMAILS"}` });
+  } else if (process.env.REQUIRE_LOGIN === "true" || process.env.AUTH_MODE === "password") {
     checks.push({ id: "auth", label: "Manager sign-in", ok: !!(env.authSecret && env.authSecret.length >= 32 && env.adminEmail && env.adminPasswordHash), scope: "core", detail: env.adminEmail ? `Manager account ${env.adminEmail}` : "ADMIN_EMAIL / ADMIN_PASSWORD_HASH / AUTH_SECRET missing" });
   } else {
     checks.push({ id: "auth", label: "Manager sign-in", ok: true, scope: "core", detail: "Login disabled (owner's choice): anyone with the link has full access. Set REQUIRE_LOGIN=true to turn it back on." });

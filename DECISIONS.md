@@ -128,6 +128,9 @@ are never inputs to the engine. They cannot change any limit.
 
   **Limitation:** sub-5-minute timer precision is not guaranteed on free tiers. Overdue jobs are shown in the UI.
   Moving the wake-up to Vercel Workflow `sleep()` later only replaces trigger 2.
+- **D-T7a Google sign-in (owner decision, later on 2026-12-01).** Production now uses `AUTH_MODE=google`: "Continue with Google"
+  via Neon Managed Better Auth (free, Neon's shared Google OAuth app), limited to `ADMIN_EMAIL` + `ALLOWED_EMAILS`.
+  Any other Google account is refused. `AUTH_MODE=password` keeps the original login; empty = open access.
 - **D-T7 Auth — login OFF by default (owner decision, 2026-12-01).** The owner asked for the login to be removed. With
   `REQUIRE_LOGIN` unset, every page and action is open to anyone with the link, and actions are attributed to `ADMIN_EMAIL`.
   The webhook (svix signature) and job tick (Bearer `CRON_SECRET`) stay protected. Live email still requires every live

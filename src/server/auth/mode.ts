@@ -1,11 +1,27 @@
 /**
- * Login is OFF unless REQUIRE_LOGIN=true (owner's decision, 2026-12-01; see DECISIONS.md D-T7).
- * With login off every page is open to anyone with the link and actions are attributed to ADMIN_EMAIL.
- * Live email still needs DEMO_MODE=false, LIVE_EMAIL_ENABLED=true, Settings approval and typed confirmation.
- * Safe to import from proxy.ts (no node-only imports).
+ * Access mode (DECISIONS.md D-T7), read from env — safe to import from proxy.ts:
+ *   AUTH_MODE=google   → "Continue with Google" via Neon Managed Better Auth, limited to an email allowlist
+ *   AUTH_MODE=password (or legacy REQUIRE_LOGIN=true) → single manager email + password
+ *   anything else      → open access (no login)
  */
+export type AuthMode = "none" | "password" | "google";
+
+export function authMode(): AuthMode {
+  const m = (process.env.AUTH_MODE ?? "").trim().toLowerCase();
+  if (m === "google") return "google";
+  if (m === "password" || process.env.REQUIRE_LOGIN === "true") return "password";
+  return "none";
+}
+
 export function loginRequired(): boolean {
-  return process.env.REQUIRE_LOGIN === "true";
+  return authMode() !== "none";
+}
+
+/** Google accounts allowed in: ADMIN_EMAIL plus comma-separated ALLOWED_EMAILS. */
+export function allowedEmails(): string[] {
+  return [process.env.ADMIN_EMAIL ?? "", ...(process.env.ALLOWED_EMAILS ?? "").split(",")]
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
 }
 
 /** Identity recorded on audit entries and manager decisions when login is off. */

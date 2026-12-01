@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/server/auth/session";
-import { loginRequired } from "@/server/auth/mode";
+import { authMode } from "@/server/auth/mode";
+import { getGoogleUser } from "@/server/auth/neon";
+import { GoogleSignIn } from "./google-sign-in";
 import { Prism } from "@/components/app/prism-hero";
 import { Wordmark } from "@/components/app/logo";
 import { LoginForm } from "./login-form";
@@ -9,7 +11,9 @@ export const metadata = { title: "Sign in" };
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
-  if (!loginRequired() || (await getSession())) redirect("/");
+  const mode = authMode();
+  if (mode === "none" || (await getSession())) redirect("/");
+  const deniedEmail = mode === "google" ? (await getGoogleUser())?.email ?? null : null;
   return (
     <div className="relative min-h-dvh overflow-hidden">
       {/* massive background typography */}
@@ -34,7 +38,7 @@ export default async function LoginPage() {
             Upload one workbook. The agent invites every creator, negotiates within the fees you approved, escalates what only you can decide and reports back once.
           </p>
           <div className="mt-10 max-w-md">
-            <LoginForm />
+            {mode === "google" ? <GoogleSignIn deniedEmail={deniedEmail} /> : <LoginForm />}
           </div>
         </div>
         <div className="hidden h-[70vh] items-center justify-center lg:flex">
