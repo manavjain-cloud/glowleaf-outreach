@@ -69,3 +69,25 @@ describe("mock classifier (demo/test stand-in) on the brief's example replies", 
     expect(mockInterpret(text)).toMatchObject(expected);
   });
 });
+
+describe("Gemini key failover", () => {
+  it("moves to the next key on 429/503 and stays on the working key", async () => {
+    const seen: string[] = [];
+    const impl = (async (_url: string, init: RequestInit) => {
+      const key = (init.headers as Record<string, string>)["x-goog-api-key"];
+      seen.push(key);
+      if (key === "k1") return new Response("quota", { status: 429 });
+      if (key === "k2") return new Response("busy", { status: 503 });
+      return new Response(JSON.stringify(candidate(cls())), { status: 200 });
+    }) as unknown as typeof fetch;
+    const c = new GeminiClassifier("k1, k2 ,k3", "m", impl);
+    expect((await c.classify(ctx)).ok).toBe(true);
+    expect(seen).toEqual(["k1", "k2", "k3"]);
+    await c.classify(ctx);
+    expect(seen.slice(3)).toEqual(["k3"]);
+  });
+  it("is retryable only when every key failed transiently", async () => {
+    const impl = (async () => new Response("quota", { status: 429 })) as unknown as typeof fetch;
+    expect(await new GeminiClassifier("a,b", "m", impl).classify(ctx)).toMatchObject({ ok: false, retryable: true });
+  });
+});

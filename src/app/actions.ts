@@ -308,7 +308,7 @@ export async function testGeminiAction(): Promise<ActionState> {
   const { geminiApiKey, geminiModel } = deps.env;
   if (!geminiApiKey) return fail("GEMINI_API_KEY is not set.");
   try {
-    const models = await listGeminiModels(geminiApiKey);
+    const models = await listGeminiModels(geminiApiKey.split(",")[0].trim());
     if (!geminiModel) return fail(`GEMINI_MODEL is not set. Models available to this key: ${models.slice(0, 15).join(", ")}`);
     if (!models.includes(geminiModel)) return fail(`Model "${geminiModel}" is not available to this key. Available: ${models.slice(0, 15).join(", ")}`);
     // Synthetic message only — no creator data is sent by this test.

@@ -55,17 +55,42 @@ export function buildUserPrompt(ctx: ClassifyContext): string {
 
 export class GeminiClassifier implements Classifier {
   readonly provider = "gemini" as const;
+  private keys: string[];
+  /** `apiKey` may be one key or a comma-separated list; transient failures (429/5xx/network) fail over to the next key. */
   constructor(
-    private apiKey: string,
+    apiKey: string | string[],
     readonly model: string,
     private fetchImpl: typeof fetch = fetch,
     private timeoutMs = 20_000,
-  ) {}
+  ) {
+    this.keys = (Array.isArray(apiKey) ? apiKey : apiKey.split(",")).map((k) => k.trim()).filter(Boolean);
+    if (!this.keys.length) throw new Error("No Gemini API key configured");
+  }
+  private keyIndex = 0;
 
+  /** Tries each key once (starting from the last one that worked) until one gives a non-transient answer. */
   private async call(userText: string): Promise<{ status: number; text: string | null; error?: string }> {
+    let last: { status: number; text: string | null; error?: string } = { status: 0, text: null, error: "no key tried" };
+    for (let i = 0; i < this.keys.length; i++) {
+      const idx = (this.keyIndex + i) % this.keys.length;
+      try {
+        last = await this.callWithKey(this.keys[idx], userText);
+      } catch (err) {
+        last = { status: 0, text: null, error: `Network error: ${(err as Error).message}` };
+      }
+      const transient = last.status === 0 || last.status === 429 || last.status >= 500;
+      if (!transient) {
+        this.keyIndex = idx;
+        return last;
+      }
+    }
+    return last;
+  }
+
+  private async callWithKey(apiKey: string, userText: string): Promise<{ status: number; text: string | null; error?: string }> {
     const res = await this.fetchImpl(`${ENDPOINT}/models/${encodeURIComponent(this.model)}:generateContent`, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": this.apiKey },
+      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
         contents: [{ role: "user", parts: [{ text: userText }] }],
@@ -98,13 +123,8 @@ export class GeminiClassifier implements Classifier {
     let prompt = buildUserPrompt(ctx);
     let lastError = "unknown error";
     for (let attempt = 1; attempt <= 2; attempt++) {
-      let r: Awaited<ReturnType<GeminiClassifier["call"]>>;
-      try {
-        r = await this.call(prompt);
-      } catch (err) {
-        return { ok: false, retryable: true, error: `Network error: ${(err as Error).message}`, attempts: attempt, latencyMs: Date.now() - started, ...base };
-      }
-      if (r.status === 429 || r.status >= 500) {
+      const r = await this.call(prompt);
+      if (r.status === 0 || r.status === 429 || r.status >= 500) {
         return { ok: false, retryable: true, error: r.error ?? `HTTP ${r.status}`, attempts: attempt, latencyMs: Date.now() - started, ...base };
       }
       if (r.status >= 400) {
