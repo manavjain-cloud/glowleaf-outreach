@@ -13,7 +13,8 @@ interface Readiness {
 }
 
 export function LaunchForm({ uploadId, invitationCount, demo, live, envDemo }: { uploadId: string; invitationCount: number; demo: Readiness; live: Readiness; envDemo: boolean }) {
-  const [mode, setMode] = useState<"DEMO" | "LIVE">("DEMO");
+  // A live server defaults to Live (still guarded by the typed "SEND n" confirmation).
+  const [mode, setMode] = useState<"DEMO" | "LIVE">(envDemo ? "DEMO" : "LIVE");
   const ready = mode === "DEMO" ? demo : live;
   return (
     <ActionForm action={launchCampaignAction}>

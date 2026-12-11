@@ -235,3 +235,5 @@ are never inputs to the engine. They cannot change any limit.
 - **D-T24 Timer.** GitHub's 5-minute schedule actually fired about every 12 hours. A Vercel Workflow
   (`src/workflows/ticker.ts`) now calls the tick endpoint every 2 minutes while outreach is active; GitHub and the
   daily Vercel cron only restart it. This supersedes the scheduler choice in D-T6.
+
+- **D-B20 Escalation subject (owner decision, 2026-12-11).** Production uses the brief's literal form `ESCALATION [INV-004]` (`PDF_LITERAL`), superseding the default in D-B1.

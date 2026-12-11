@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isOutreachReply, type MailHeader } from "@/server/email/gmail-inbound";
+import { isOutreachReply, replyMailboxes, type MailHeader } from "@/server/email/gmail-inbound";
 import { replyAddress } from "@/server/email/outbox";
 import { defaultSettings, getSettings } from "@/server/settings/service";
 import { readEnv } from "@/server/config/env";
@@ -40,5 +40,11 @@ describe("Gmail mode", () => {
     expect(r.status).toBe("ROUTED");
     await hs.drain();
     expect((await hs.inv(cid, "INV-001")).status).toBe("CONFIRMED");
+  });
+});
+
+describe("folders checked for replies", () => {
+  it("includes Spam by its flag, whatever it is called", () => {
+    expect(replyMailboxes([{ path: "INBOX" }, { path: "[Gmail]/Spam", specialUse: "\\Junk" }, { path: "[Gmail]/Sent Mail", specialUse: "\\Sent" }])).toEqual(["INBOX", "[Gmail]/Spam"]);
   });
 });

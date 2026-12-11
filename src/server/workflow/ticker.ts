@@ -21,6 +21,11 @@ export async function tickerHeartbeat(deps: Deps): Promise<void> {
   );
 }
 
+/** Called when the timer finds nothing left to do, so the next piece of work can start a new one immediately. */
+export async function releaseTicker(deps: Deps): Promise<void> {
+  await deps.db.query("delete from app_settings where key = 'ticker'");
+}
+
 export async function ensureTicker(deps: Deps): Promise<void> {
   // Only on Vercel, and only when the timer can authenticate to the tick endpoint.
   if (!process.env.VERCEL || !deps.env.cronSecret) return;

@@ -154,6 +154,7 @@ export async function managerDecisionAction(_prev: ActionState, form: FormData):
     const deps = await getDeps();
     const r = await recordManagerDecision(deps, p.data.escalationId, { decision: p.data.decision, fee, terms: p.data.terms || null, notes: p.data.notes || null }, s.email);
     await processDueJobs(deps, { maxJobs: 20, budgetMs: 15_000 });
+    await ensureTicker(deps); // the creator may reply, so the timer must be running
     refresh();
     return done(`Decision recorded. Invitation is now ${r.newStatus.replace(/_/g, " ").toLowerCase()}.`);
   } catch (e) {
@@ -194,6 +195,7 @@ export async function retryOutboxAction(_prev: ActionState, form: FormData): Pro
     const deps = await getDeps();
     await retryOutbox(deps, String(form.get("outboxId")), s.email);
     await processDueJobs(deps, { maxJobs: 10 });
+    await ensureTicker(deps);
     refresh();
     return done("Retry queued with the original idempotency key (no duplicate delivery).");
   } catch (e) {

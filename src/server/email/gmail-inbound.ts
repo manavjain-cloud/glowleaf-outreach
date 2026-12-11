@@ -4,7 +4,7 @@
  * Privacy: this is a real person's mailbox. Only message headers are inspected, and a message body is
  * downloaded only when it is clearly part of an outreach thread: addressed to one of our reply tokens,
  * referencing a Message-ID we sent, or coming from a creator in a live campaign. Nothing is marked read,
- * moved or deleted.
+ * moved or deleted. Both the inbox and Spam are checked.
  */
 import type { Deps } from "../deps-types";
 import { gmailConfigured } from "../config/env";
@@ -29,6 +29,11 @@ export function isOutreachReply(h: MailHeader, ourMessageIds: Set<string>, creat
   return creatorEmails.has(h.from);
 }
 
+/** The inbox plus the Spam folder, found by its IMAP flag because its name depends on the account language. */
+export function replyMailboxes(folders: { path: string; specialUse?: string }[]): string[] {
+  return ["INBOX", ...folders.filter((f) => f.specialUse === "\\Junk").map((f) => f.path)];
+}
+
 export async function pollGmail(deps: Deps, opts: { force?: boolean } = {}): Promise<number> {
   if (!gmailConfigured(deps.env)) return 0;
   if (!opts.force && Date.now() - lastPoll < MIN_INTERVAL_MS) return 0;
@@ -51,48 +56,51 @@ export async function pollGmail(deps: Deps, opts: { force?: boolean } = {}): Pro
   let ingested = 0;
   await client.connect();
   try {
-    const lock = await client.getMailboxLock("INBOX");
-    try {
-      const uids = (await client.search({ since: earliest }, { uid: true })) || [];
-      if (!uids.length) return 0;
-      const metas = await client.fetchAll(uids.slice(-300), { uid: true, envelope: true, internalDate: true, headers: ["references", "in-reply-to", "delivered-to"] }, { uid: true });
-      for (const m of metas) {
-        // IMAP "since" is date-only; skip anything older than the campaign itself.
-        if (m.internalDate && new Date(m.internalDate).getTime() < earliest.getTime()) continue;
-        const raw = m.headers?.toString() ?? "";
-        const delivered = [...raw.matchAll(/^delivered-to:\s*(\S+)/gim)].map((x) => x[1]);
-        const header: MailHeader = {
-          messageId: m.envelope?.messageId ?? null,
-          from: (m.envelope?.from?.[0]?.address ?? "").toLowerCase(),
-          recipients: [...(m.envelope?.to ?? []), ...(m.envelope?.cc ?? [])].map((a) => a.address ?? "").concat(delivered),
-          threadIds: raw.match(/<[^<>\s]+>/g) ?? [],
-        };
-        if (!isOutreachReply(header, ourIds, creators)) continue;
-        const providerId = `gmail_in_${header.messageId ?? m.uid}`;
-        const seen = await deps.db.query("select 1 from email_messages where direction = 'INBOUND' and provider_id = $1", [providerId]);
-        if (seen.rows.length) continue;
-        const full = await client.fetchOne(String(m.uid), { source: true }, { uid: true });
-        if (!full || !full.source) continue;
-        const mail = await simpleParser(full.source);
-        const auth = String(mail.headers.get("authentication-results") ?? "");
-        const refs = mail.references;
-        await ingestInbound(deps, {
-          providerId,
-          mode: "LIVE",
-          simulated: false,
-          from: bareAddress(mail.from?.value?.[0]?.address ?? header.from),
-          to: header.recipients.filter(Boolean),
-          subject: mail.subject ?? "",
-          text: mail.text ?? "",
-          rfcMessageId: mail.messageId ?? header.messageId,
-          inReplyTo: mail.inReplyTo ?? null,
-          references: Array.isArray(refs) ? refs.join(" ") : (refs ?? null),
-          authentication: /dmarc=fail/i.test(auth) ? { dmarc: "fail" } : null,
-        });
-        ingested++;
+    // Replies sometimes land in Spam, so it is checked too (same relevance filter; DMARC failures are still quarantined).
+    for (const mailbox of replyMailboxes(await client.list())) {
+      const lock = await client.getMailboxLock(mailbox);
+      try {
+        const uids = (await client.search({ since: earliest }, { uid: true })) || [];
+        if (!uids.length) continue;
+        const metas = await client.fetchAll(uids.slice(-300), { uid: true, envelope: true, internalDate: true, headers: ["references", "in-reply-to", "delivered-to"] }, { uid: true });
+        for (const m of metas) {
+          // IMAP "since" is date-only; skip anything older than the campaign itself.
+          if (m.internalDate && new Date(m.internalDate).getTime() < earliest.getTime()) continue;
+          const raw = m.headers?.toString() ?? "";
+          const delivered = [...raw.matchAll(/^delivered-to:\s*(\S+)/gim)].map((x) => x[1]);
+          const header: MailHeader = {
+            messageId: m.envelope?.messageId ?? null,
+            from: (m.envelope?.from?.[0]?.address ?? "").toLowerCase(),
+            recipients: [...(m.envelope?.to ?? []), ...(m.envelope?.cc ?? [])].map((a) => a.address ?? "").concat(delivered),
+            threadIds: raw.match(/<[^<>\s]+>/g) ?? [],
+          };
+          if (!isOutreachReply(header, ourIds, creators)) continue;
+          const providerId = `gmail_in_${header.messageId ?? m.uid}`;
+          const seen = await deps.db.query("select 1 from email_messages where direction = 'INBOUND' and provider_id = $1", [providerId]);
+          if (seen.rows.length) continue;
+          const full = await client.fetchOne(String(m.uid), { source: true }, { uid: true });
+          if (!full || !full.source) continue;
+          const mail = await simpleParser(full.source);
+          const auth = String(mail.headers.get("authentication-results") ?? "");
+          const refs = mail.references;
+          await ingestInbound(deps, {
+            providerId,
+            mode: "LIVE",
+            simulated: false,
+            from: bareAddress(mail.from?.value?.[0]?.address ?? header.from),
+            to: header.recipients.filter(Boolean),
+            subject: mail.subject ?? "",
+            text: mail.text ?? "",
+            rfcMessageId: mail.messageId ?? header.messageId,
+            inReplyTo: mail.inReplyTo ?? null,
+            references: Array.isArray(refs) ? refs.join(" ") : (refs ?? null),
+            authentication: /dmarc=fail/i.test(auth) ? { dmarc: "fail" } : null,
+          });
+          ingested++;
+        }
+      } finally {
+        lock.release();
       }
-    } finally {
-      lock.release();
     }
   } finally {
     await client.logout().catch(() => client.close());

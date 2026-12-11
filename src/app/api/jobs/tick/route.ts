@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getDeps } from "@/server/deps";
 import { processDueJobs } from "@/server/workflow/processor";
 import { verifyGithubTickToken } from "@/server/auth/github-oidc";
-import { activeWork, ensureTicker, tickerHeartbeat } from "@/server/workflow/ticker";
+import { activeWork, ensureTicker, releaseTicker, tickerHeartbeat } from "@/server/workflow/ticker";
 
 export const maxDuration = 60;
 
@@ -28,7 +28,9 @@ async function handle(req: Request) {
     if (fromTicker) await tickerHeartbeat(deps);
     const s = await processDueJobs(deps, { maxJobs: 150, budgetMs: 50_000 });
     if (!fromTicker) await ensureTicker(deps); // cron backstop restarts the timer if it stopped
-    return NextResponse.json({ processed: s.processed, failed: s.failed, deferred: s.deferred, active: await activeWork(deps) });
+    const active = await activeWork(deps);
+    if (fromTicker && active === 0) await releaseTicker(deps); // the timer ends after this response
+    return NextResponse.json({ processed: s.processed, failed: s.failed, deferred: s.deferred, active });
   } catch (e) {
     console.error("[tick]", e);
     return NextResponse.json({ error: "Processing failed" }, { status: 503 });
