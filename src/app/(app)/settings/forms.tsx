@@ -7,7 +7,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { Loader2, PlugZap, Save } from "lucide-react";
 import {
-  acknowledgeGeminiAction, saveGeneralSettingsAction, saveTimingAction, setLiveSendingAction, testGeminiAction, testResendAction, type ActionState,
+  acknowledgeGeminiAction, saveGeneralSettingsAction, saveTimingAction, setLiveSendingAction, testGeminiAction, testGmailAction, testResendAction, type ActionState,
 } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/app/action-form";
 import { Button } from "@/components/ui/button";
@@ -178,6 +178,7 @@ export function IntegrationTests() {
   return (
     <div className="flex flex-wrap gap-2">
       <ActionForm action={wrap(testGeminiAction)}><SubmitButton size="sm" pendingLabel="Calling Gemini…"><PlugZap /> Test Gemini (synthetic text)</SubmitButton></ActionForm>
+      <ActionForm action={wrap(testGmailAction)}><SubmitButton size="sm" pendingLabel="Checking Gmail…"><PlugZap /> Test Gmail (emails yourself)</SubmitButton></ActionForm>
       <ActionForm action={wrap(testResendAction)}><SubmitButton size="sm" pendingLabel="Checking Resend…"><PlugZap /> Check Resend domains</SubmitButton></ActionForm>
     </div>
   );

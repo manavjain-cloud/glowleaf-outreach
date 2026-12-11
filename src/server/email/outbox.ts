@@ -14,6 +14,11 @@ export function senderAddress(settings: AppSettings): string {
 }
 
 export function replyAddress(token: string, settings: AppSettings): string {
+  const mailbox = settings.sender.replyMailbox;
+  if (mailbox) {
+    const [local, domain] = mailbox.split("@");
+    return `${local}+r.${token}@${domain}`;
+  }
   return `reply+${token}@${settings.sender.inboundDomain ?? DEMO_INBOUND_DOMAIN}`;
 }
 

@@ -50,3 +50,7 @@ next-env.d.ts
 
 # local output of npm run hash-password -- --out .admin-hash
 /.admin-hash
+
+# local output of scripts/set-gemini-key.ts
+/.gemini-key
+/.swc

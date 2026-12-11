@@ -60,10 +60,14 @@ export async function getReadiness(deps: Deps): Promise<{ checks: ReadinessCheck
   checks.push({ id: "currency", label: "Fee currency", ok: !!settings.feeCurrency, scope: "live", detail: settings.feeCurrency ?? "Not set — the workbook has no currency column" });
   checks.push({ id: "gemini", label: "Gemini API", ok: !!(env.geminiApiKey && env.geminiModel), scope: "live", detail: env.geminiApiKey ? (env.geminiModel ? `Model ${env.geminiModel}` : "GEMINI_MODEL missing") : "GEMINI_API_KEY missing — demo uses the labelled mock classifier" });
   checks.push({ id: "gemini-ack", label: "Gemini free-tier data acknowledgement", ok: settings.ai.geminiDataAcknowledged, scope: "live", detail: settings.ai.geminiDataAcknowledged ? `Acknowledged by ${settings.ai.acknowledgedBy}` : "Required before real creator emails are sent to Gemini" });
-  checks.push({ id: "resend", label: "Resend API key", ok: !!env.resendApiKey, scope: "live", detail: env.resendApiKey ? "Configured" : "RESEND_API_KEY missing" });
-  checks.push({ id: "sender", label: "Verified sender address", ok: !!settings.sender.fromEmail, scope: "live", detail: settings.sender.fromEmail ?? "Set RESEND_FROM_EMAIL on a domain verified in Resend" });
-  checks.push({ id: "inbound", label: "Inbound reply domain", ok: !!settings.sender.inboundDomain, scope: "live", detail: settings.sender.inboundDomain ? `Replies go to reply+<token>@${settings.sender.inboundDomain}` : "Set RESEND_INBOUND_DOMAIN (receiving enabled, MX record added)" });
-  checks.push({ id: "webhook", label: "Resend webhook secret", ok: !!env.resendWebhookSecret, scope: "live", detail: env.resendWebhookSecret ? `Endpoint ${env.appUrl}/api/webhooks/resend` : "RESEND_WEBHOOK_SECRET missing" });
+  if (env.gmailUser) {
+    checks.push({ id: "gmail", label: "Gmail account", ok: !!env.gmailAppPassword, scope: "live", detail: env.gmailAppPassword ? `Sends and receives as ${env.gmailUser} (replies are read from its inbox)` : `${env.gmailUser} — GMAIL_APP_PASSWORD missing` });
+  } else {
+    checks.push({ id: "resend", label: "Resend API key", ok: !!env.resendApiKey, scope: "live", detail: env.resendApiKey ? "Configured" : "RESEND_API_KEY missing" });
+    checks.push({ id: "sender", label: "Verified sender address", ok: !!settings.sender.fromEmail, scope: "live", detail: settings.sender.fromEmail ?? "Set RESEND_FROM_EMAIL on a domain verified in Resend" });
+    checks.push({ id: "inbound", label: "Inbound reply domain", ok: !!settings.sender.inboundDomain, scope: "live", detail: settings.sender.inboundDomain ? `Replies go to reply+<token>@${settings.sender.inboundDomain}` : "Set RESEND_INBOUND_DOMAIN (receiving enabled, MX record added)" });
+    checks.push({ id: "webhook", label: "Resend webhook secret", ok: !!env.resendWebhookSecret, scope: "live", detail: env.resendWebhookSecret ? `Endpoint ${env.appUrl}/api/webhooks/resend` : "RESEND_WEBHOOK_SECRET missing" });
+  }
   checks.push({ id: "app-url", label: "Public HTTPS URL", ok: env.appUrl.startsWith("https://"), scope: "live", detail: env.appUrl });
   const gate = liveSendGate(env, settings);
   checks.push({ id: "live-gate", label: "Live sending switches", ok: gate.ok, scope: "live", detail: gate.ok ? `Approved by ${settings.liveSending.approvedBy}` : gate.reasons.join("; ") });

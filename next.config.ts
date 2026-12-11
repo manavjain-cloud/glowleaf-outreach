@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
+import { withWorkflow } from "workflow/next";
 
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
@@ -28,4 +30,9 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// The Workflow plugin rewrites its generated routes continuously under `next dev` (endless reloads), and the
+// timer only runs on Vercel, so it is applied to builds only.
+export default async function config(phase: string, context: { defaultConfig: NextConfig }) {
+  if (phase === PHASE_DEVELOPMENT_SERVER) return nextConfig;
+  return withWorkflow(nextConfig)(phase, context);
+}

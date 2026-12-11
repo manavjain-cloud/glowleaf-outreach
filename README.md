@@ -166,3 +166,10 @@ Nothing has been deployed or pushed by this build.
 - **Replies not arriving**: check the MX record on the receiving subdomain, the webhook URL and secret, and **Escalations → Unrouted replies**. Replies from a sender other than the invited creator are quarantined there.
 - **Gemini errors**: run **Settings → Test Gemini**. An unavailable model or a quota problem never causes a guess; the reply is escalated to you.
 - **`DATABASE_URL must point to Neon` on Vercel**: the embedded database is local-only by design.
+
+## Sending through Gmail (no domain needed)
+
+1. Turn on 2-Step Verification on the Google account and create an app password at https://myaccount.google.com/apppasswords.
+2. Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` in Vercel (Environment Variables) and redeploy.
+3. In the app: **Settings → Test Gmail**. It emails the connected address.
+4. Live sending still needs `DEMO_MODE=false`, `LIVE_EMAIL_ENABLED=true`, approval in Settings and the typed confirmation at launch.

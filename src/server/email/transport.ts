@@ -9,6 +9,8 @@ export interface OutboundEmail {
   text: string;
   headers: Record<string, string>;
   idempotencyKey: string;
+  /** RFC Message-ID we store; Gmail sends it as-is so replies can be matched by thread headers. */
+  messageId?: string;
 }
 
 export class PermanentSendError extends Error {
@@ -19,7 +21,7 @@ export class PermanentSendError extends Error {
 }
 
 export interface Transport {
-  readonly name: "simulated" | "resend";
+  readonly name: "simulated" | "resend" | "gmail";
   send(email: OutboundEmail): Promise<{ providerId: string }>;
 }
 
@@ -65,5 +67,41 @@ export class ResendTransport implements Transport {
     }
     if (!data?.id) throw new Error("Resend returned no message id");
     return { providerId: data.id };
+  }
+}
+
+/** Sends through a Gmail / Google Workspace mailbox over SMTP with an app password. */
+export class GmailTransport implements Transport {
+  readonly name = "gmail" as const;
+  constructor(
+    private user: string,
+    private appPassword: string,
+  ) {}
+  private async client() {
+    const nodemailer = (await import("nodemailer")).default;
+    return nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: this.user, pass: this.appPassword }, connectionTimeout: 15_000, socketTimeout: 20_000 });
+  }
+  /** Checks the login without sending anything. */
+  async verify(): Promise<void> {
+    await (await this.client()).verify();
+  }
+  async send(email: OutboundEmail) {
+    try {
+      const info = await (await this.client()).sendMail({
+        from: email.from,
+        to: email.to,
+        replyTo: email.replyTo ?? undefined,
+        subject: email.subject,
+        text: email.text,
+        headers: email.headers,
+        messageId: email.messageId,
+      });
+      return { providerId: `gmail_${info.messageId}` };
+    } catch (err) {
+      const e = err as { code?: string; responseCode?: number; message: string };
+      // Bad credentials and 5xx rejections will not succeed on retry.
+      if (e.code === "EAUTH" || (e.responseCode && e.responseCode >= 500)) throw new PermanentSendError(`Gmail: ${e.message}`);
+      throw new Error(`Gmail: ${e.message}`);
+    }
   }
 }

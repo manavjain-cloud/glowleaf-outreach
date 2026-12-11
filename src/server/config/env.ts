@@ -6,6 +6,9 @@ export interface EnvConfig {
   adminPasswordHash: string | null;
   geminiApiKey: string | null;
   geminiModel: string | null;
+  /** Gmail mode: when both are set, live email is sent and received through this mailbox instead of Resend. */
+  gmailUser: string | null;
+  gmailAppPassword: string | null;
   resendApiKey: string | null;
   resendWebhookSecret: string | null;
   resendFromEmail: string | null;
@@ -27,6 +30,9 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): EnvConfig {
     adminPasswordHash: s(source.ADMIN_PASSWORD_HASH),
     geminiApiKey: s(source.GEMINI_API_KEY),
     geminiModel: s(source.GEMINI_MODEL),
+    gmailUser: s(source.GMAIL_USER)?.toLowerCase() ?? null,
+    // Google shows app passwords in groups of four; the spaces are not part of the password.
+    gmailAppPassword: s(source.GMAIL_APP_PASSWORD)?.replace(/\s+/g, "") ?? null,
     resendApiKey: s(source.RESEND_API_KEY),
     resendWebhookSecret: s(source.RESEND_WEBHOOK_SECRET),
     resendFromEmail: s(source.RESEND_FROM_EMAIL),
@@ -38,4 +44,8 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env): EnvConfig {
     cronSecret: s(source.CRON_SECRET),
     isProduction: source.NODE_ENV === "production",
   };
+}
+
+export function gmailConfigured(env: EnvConfig): boolean {
+  return !!(env.gmailUser && env.gmailAppPassword);
 }

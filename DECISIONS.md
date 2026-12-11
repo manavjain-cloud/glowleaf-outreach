@@ -225,3 +225,13 @@ are never inputs to the engine. They cannot change any limit.
 - **D-T22 No sending domain yet.** Resend is connected (key, webhook, signing secret) but only `onboarding@resend.dev`
   is available, which delivers solely to the Resend account owner. Real outreach to the workbook's addresses needs a
   verified domain; to be settled with the course lead.
+
+- **D-T23 Gmail instead of Resend (owner decision, 2026-12-11).** No domain is available for Resend, so when
+  `GMAIL_USER` + `GMAIL_APP_PASSWORD` are set, live mail is sent by Gmail SMTP from that address and replies are read
+  over IMAP. Replies are routed by a per-invitation plus-address (`name+r.<token>@domain`), with the Message-ID
+  thread headers as fallback. Only messages belonging to outreach are downloaded; the mailbox is never modified.
+  Resend remains supported when Gmail is not configured. SMTP has no idempotency key, so a crash in the instant
+  between sending and recording could repeat one email.
+- **D-T24 Timer.** GitHub's 5-minute schedule actually fired about every 12 hours. A Vercel Workflow
+  (`src/workflows/ticker.ts`) now calls the tick endpoint every 2 minutes while outreach is active; GitHub and the
+  daily Vercel cron only restart it. This supersedes the scheduler choice in D-T6.

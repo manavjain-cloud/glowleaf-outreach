@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Queryable } from "../db/adapter";
-import type { EnvConfig } from "../config/env";
+import { gmailConfigured, type EnvConfig } from "../config/env";
 
 /** Operational settings stored in app_settings (key "app"). Defaults never invent business policy. */
 export const SettingsSchema = z.object({
@@ -18,6 +18,8 @@ export const SettingsSchema = z.object({
     fromName: z.string().min(1).max(80),
     fromEmail: z.string().email().nullable(),
     inboundDomain: z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/).nullable(),
+    /** Gmail mode only: replies go to plus-addresses of this mailbox. Derived from env, never edited. */
+    replyMailbox: z.string().nullable().default(null),
   }),
   liveSending: z.object({
     enabled: z.boolean(),
@@ -53,6 +55,7 @@ export function defaultSettings(env: Pick<EnvConfig, "feeCurrency" | "resendFrom
       fromName: "Glowleaf Team",
       fromEmail: extractAddress(env.resendFromEmail),
       inboundDomain: env.resendInboundDomain,
+      replyMailbox: null,
     },
     liveSending: { enabled: false, approvedBy: null, approvedAt: null },
     dailySendCap: 80, // below Resend Free's 100/day (which also counts inbound)
@@ -82,7 +85,10 @@ export async function getSettings(q: Queryable, env: EnvConfig): Promise<AppSett
   const r = await q.query<{ value: unknown }>("select value from app_settings where key = 'app'");
   const merged = deepMerge(defaultSettings(env), r.rows[0]?.value ?? {});
   const parsed = SettingsSchema.safeParse(merged);
-  return parsed.success ? parsed.data : defaultSettings(env);
+  const settings = parsed.success ? parsed.data : defaultSettings(env);
+  // In Gmail mode the sender and reply mailbox are always the connected account.
+  const mailbox = gmailConfigured(env) ? env.gmailUser : null;
+  return { ...settings, sender: { ...settings.sender, ...(mailbox ? { fromEmail: mailbox } : {}), replyMailbox: mailbox } };
 }
 
 export async function saveSettings(q: Queryable, env: EnvConfig, next: AppSettings, actor: string): Promise<AppSettings> {

@@ -13,6 +13,7 @@ import { addEscalationNote, escalateManually, ManagerInputError, recordManagerDe
 import { retryOutbox } from "@/server/email/dispatch";
 import { suppressEmailAddress } from "@/server/workflow/apply";
 import { processDueJobs } from "@/server/workflow/processor";
+import { ensureTicker } from "@/server/workflow/ticker";
 import { maybeQueueSummaries } from "@/server/workflow/summaries";
 import { getSettings, saveSettings } from "@/server/settings/service";
 import { GeminiClassifier, listGeminiModels } from "@/server/ai/gemini";
@@ -73,6 +74,7 @@ export async function launchCampaignAction(_prev: ActionState, form: FormData): 
     id = await launchCampaign(deps, parsed.data.uploadId, parsed.data.mode, s.email, parsed.data.confirmation);
     // Dispatch the first invitations right away so the manager sees progress immediately.
     await processDueJobs(deps, { maxJobs: 40, budgetMs: 20_000 });
+    await ensureTicker(deps);
   } catch (e) {
     if (e instanceof LaunchError) return fail(...e.reasons);
     console.error("[launch]", e);
@@ -267,7 +269,7 @@ export async function saveGeneralSettingsAction(_prev: ActionState, form: FormDa
   await saveSettings(deps.db, deps.env, {
     ...cur,
     feeCurrency: d.feeCurrency || null,
-    sender: { fromName: d.fromName, fromEmail: d.fromEmail || null, inboundDomain: d.inboundDomain || null },
+    sender: { ...cur.sender, fromName: d.fromName, fromEmail: d.fromEmail || null, inboundDomain: d.inboundDomain || null },
     dailySendCap: d.dailySendCap,
     escalationSubjectPolicy: d.escalationSubjectPolicy,
     lowerFeePolicy: d.lowerFeePolicy,
@@ -335,5 +337,30 @@ export async function testResendAction(): Promise<ActionState> {
     return done(list.length ? `Resend domains — ${list.join("; ")}` : "Key works, but no domains are configured in Resend.");
   } catch (e) {
     return fail((e as Error).message);
+  }
+}
+
+/** Logs in to Gmail (send + inbox) and emails a test message to the connected mailbox itself. */
+export async function testGmailAction(): Promise<ActionState> {
+  await requireSession();
+  const deps = await getDeps();
+  const { gmailUser, gmailAppPassword } = deps.env;
+  if (!gmailUser || !gmailAppPassword) return fail("Set GMAIL_USER and GMAIL_APP_PASSWORD in Vercel, then redeploy.");
+  try {
+    const { GmailTransport } = await import("@/server/email/transport");
+    const transport = new GmailTransport(gmailUser, gmailAppPassword);
+    await transport.verify();
+    const { ImapFlow } = await import("imapflow");
+    const imap = new ImapFlow({ host: "imap.gmail.com", port: 993, secure: true, auth: { user: gmailUser, pass: gmailAppPassword }, logger: false });
+    await imap.connect();
+    await imap.logout();
+    await transport.send({
+      from: `Glowleaf Team <${gmailUser}>`, to: gmailUser, subject: "Glowleaf test email",
+      text: "Gmail is connected: the app can send from this address and read replies in this inbox.",
+      headers: {}, idempotencyKey: `gmail-test-${Date.now()}`,
+    });
+    return done(`Gmail works. A test email was sent to ${gmailUser}.`);
+  } catch (e) {
+    return fail(`Gmail failed: ${(e as Error).message}`);
   }
 }

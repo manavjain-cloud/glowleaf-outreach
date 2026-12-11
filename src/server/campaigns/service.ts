@@ -10,6 +10,7 @@ import { getSettings, timingConfigured, type AppSettings } from "../settings/ser
 import { enqueueEmail, newRfcMessageId, replyAddress, senderAddress } from "../email/outbox";
 import { renderCreatorEmail, renderValidationFailedEmail } from "../email/templates";
 import { liveSendGate } from "../email/dispatch";
+import { gmailConfigured } from "../config/env";
 import { isPlaceholderEmail, isValidEmail, parseAndValidateWorkbook } from "../workbook/validate";
 import type { ParsedWorkbook, WorkbookIssue } from "../workbook/types";
 import { maybeQueueSummaries } from "../workflow/summaries";
@@ -179,7 +180,7 @@ export async function launchReadiness(deps: Deps, mode: CampaignMode, settings: 
     if (!deps.classifiers.gemini) reasons.push("Live mode: Gemini (GEMINI_API_KEY and GEMINI_MODEL) must be configured.");
     if (!settings.ai.geminiDataAcknowledged) reasons.push("Live mode: acknowledge the Gemini free-tier data terms in Settings.");
     if (preview?.placeholderAddresses.length) reasons.push(`Live mode refuses placeholder addresses: ${preview.placeholderAddresses.join(", ")}.`);
-    if (!deps.env.resendWebhookSecret) reasons.push("Live mode: RESEND_WEBHOOK_SECRET is required to receive replies.");
+    if (!gmailConfigured(deps.env) && !deps.env.resendWebhookSecret) reasons.push("Live mode: RESEND_WEBHOOK_SECRET is required to receive replies.");
   }
   return { ok: reasons.length === 0, reasons };
 }

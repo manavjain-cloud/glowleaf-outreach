@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getDeps } from "@/server/deps";
 import { processDueJobs } from "@/server/workflow/processor";
 import { verifyGithubTickToken } from "@/server/auth/github-oidc";
+import { activeWork, ensureTicker, tickerHeartbeat } from "@/server/workflow/ticker";
 
 export const maxDuration = 60;
 
@@ -23,8 +24,11 @@ async function handle(req: Request) {
   const deps = await getDeps();
   if (!(await authorised(req, deps.env.cronSecret))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
+    const fromTicker = req.headers.get("x-glowleaf-ticker") === "1";
+    if (fromTicker) await tickerHeartbeat(deps);
     const s = await processDueJobs(deps, { maxJobs: 150, budgetMs: 50_000 });
-    return NextResponse.json({ processed: s.processed, failed: s.failed, deferred: s.deferred });
+    if (!fromTicker) await ensureTicker(deps); // cron backstop restarts the timer if it stopped
+    return NextResponse.json({ processed: s.processed, failed: s.failed, deferred: s.deferred, active: await activeWork(deps) });
   } catch (e) {
     console.error("[tick]", e);
     return NextResponse.json({ error: "Processing failed" }, { status: 503 });

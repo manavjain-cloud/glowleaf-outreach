@@ -21,7 +21,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   );
   const row = r.rows[0];
   if (!row?.status) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (row.due > 0) after(() => processDueJobs(deps, { maxJobs: 40 }).catch((e) => console.error("[heartbeat]", e)));
+  if (row.due > 0 || deps.env.gmailUser) after(() => processDueJobs(deps, { maxJobs: 40 }).catch((e) => console.error("[heartbeat]", e)));
   return NextResponse.json(
     { version: row.v ? new Date(row.v).toISOString() : null, open: row.open, due: row.due, status: row.status },
     { headers: { "cache-control": "no-store" } },

@@ -7,6 +7,7 @@ import { recordEvent } from "../audit/log";
 import { decideSilence } from "../rules/engine";
 import { getSettings } from "../settings/service";
 import { dispatchEmail } from "../email/dispatch";
+import { pollGmail } from "../email/gmail-inbound";
 import { applyDecision } from "./apply";
 import { handleClassifyMessage, onClassifyFailedPermanently } from "./inbound";
 import { claimDueJobs, deferJob, finishJob, retryOrFail, RetryableError, type JobRow } from "./jobs";
@@ -82,6 +83,8 @@ export function processDueJobs(deps: Deps, opts: { maxJobs?: number; budgetMs?: 
     const maxJobs = opts.maxJobs ?? 100;
     const deadline = Date.now() + (opts.budgetMs ?? 25_000);
     const summary: ProcessSummary = { processed: 0, failed: 0, deferred: 0, notes: [] };
+    // Pick up new replies first, so a reply that has arrived always beats a due reminder.
+    await pollGmail(deps).catch((e) => console.error("[gmail] inbox check failed:", (e as Error).message));
     while (summary.processed + summary.failed < maxJobs && Date.now() < deadline) {
       const jobs = await claimDueJobs(deps.db, deps.now(), Math.min(5, maxJobs - summary.processed - summary.failed));
       if (!jobs.length) break;

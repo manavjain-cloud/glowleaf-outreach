@@ -12,7 +12,7 @@ import { isPlaceholderEmail } from "../workbook/validate";
 import { PermanentSendError } from "./transport";
 import { enqueueJob, RetryableError } from "../workflow/jobs";
 import { loadCampaign, loadInvitation } from "../workflow/records";
-import type { EnvConfig } from "../config/env";
+import { gmailConfigured, type EnvConfig } from "../config/env";
 
 export const MAX_SEND_ATTEMPTS = 5;
 
@@ -43,9 +43,11 @@ export function liveSendGate(env: EnvConfig, s: AppSettings): { ok: boolean; rea
   if (env.demoMode) reasons.push("DEMO_MODE is on");
   if (!env.liveEmailEnabled) reasons.push("LIVE_EMAIL_ENABLED is not true");
   if (!s.liveSending.enabled) reasons.push("Live sending is switched off in Settings");
-  if (!env.resendApiKey) reasons.push("RESEND_API_KEY is missing");
-  if (!s.sender.fromEmail) reasons.push("Sender address is not configured");
-  if (!s.sender.inboundDomain) reasons.push("Inbound reply domain is not configured");
+  if (!gmailConfigured(env)) {
+    if (!env.resendApiKey) reasons.push("No email account: set GMAIL_USER and GMAIL_APP_PASSWORD (or RESEND_API_KEY)");
+    if (!s.sender.fromEmail) reasons.push("Sender address is not configured");
+    if (!s.sender.inboundDomain) reasons.push("Inbound reply domain is not configured");
+  }
   if (!s.feeCurrency) reasons.push("Fee currency is not configured");
   return { ok: reasons.length === 0, reasons };
 }
@@ -116,7 +118,7 @@ export async function dispatchEmail(deps: Deps, outboxId: string): Promise<Dispa
   try {
     ({ providerId } = await transport.send({
       from: row.from_email, to: row.to_email, replyTo: row.reply_to, subject: row.subject, text: row.body_text,
-      headers: row.headers ?? {}, idempotencyKey: row.idempotency_key,
+      headers: row.headers ?? {}, idempotencyKey: row.idempotency_key, messageId: row.rfc_message_id,
     }));
   } catch (err) {
     const msg = (err as Error).message ?? String(err);

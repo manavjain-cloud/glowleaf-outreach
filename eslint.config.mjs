@@ -3,6 +3,7 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
 const eslintConfig = defineConfig([
+  globalIgnores(["src/app/.well-known/**"]),
   ...nextVitals,
   ...nextTs,
   // Override default ignores of eslint-config-next.

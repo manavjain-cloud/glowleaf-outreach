@@ -349,7 +349,7 @@ describe("live mode guards", () => {
     const h = await makeHarness({
       env: { DEMO_MODE: "false", LIVE_EMAIL_ENABLED: "true", RESEND_API_KEY: "re_test", RESEND_WEBHOOK_SECRET: "whsec_dGVzdHNlY3JldHRlc3RzZWNyZXQ=" },
       gemini: { provider: "gemini", model: "test-model", classify: async () => ({ ok: true, value: cls({ explicit_acceptance: true }), provider: "gemini", model: "test-model", attempts: 1, latencyMs: 1 }) },
-      settings: (s) => ({ ...s, sender: { fromName: "Glowleaf Team", fromEmail: "team@glowleaf.dev-example.org", inboundDomain: "inbound.glowleaf.dev-example.org" }, liveSending: { enabled: true, approvedBy: "t", approvedAt: "t" }, ai: { ...s.ai, geminiDataAcknowledged: true } }),
+      settings: (s) => ({ ...s, sender: { fromName: "Glowleaf Team", fromEmail: "team@glowleaf.dev-example.org", inboundDomain: "inbound.glowleaf.dev-example.org", replyMailbox: null }, liveSending: { enabled: true, approvedBy: "t", approvedAt: "t" }, ai: { ...s.ai, geminiDataAcknowledged: true } }),
     });
     const placeholder = await h.upload(await readTemplate());
     await expect(launchCampaign(h.deps, placeholder.id, "LIVE", "m", "SEND 1")).rejects.toThrow(/placeholder/);

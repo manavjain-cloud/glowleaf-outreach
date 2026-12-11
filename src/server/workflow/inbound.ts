@@ -38,7 +38,8 @@ export type IngestResult =
   | { status: "ROUTED"; messageId: string; invitationId: string }
   | { status: "UNROUTED" | "SENDER_MISMATCH"; messageId: string; note: string };
 
-const TOKEN_RE = /^reply\+([A-Za-z0-9_-]{16,64})@/i;
+// reply+<token>@inbound-domain (Resend) or mailbox+r.<token>@domain (Gmail plus-addressing)
+const TOKEN_RE = /(?:^reply\+|\+r\.)([A-Za-z0-9_-]{16,64})@/i;
 
 export function bareAddress(v: string): string {
   const m = /<([^>]+)>/.exec(v);
